@@ -1,0 +1,569 @@
+<!doctype html>
+<html lang="bn">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover" />
+  <title>Senpai Runner — Balanced + Bird</title>
+  <style>
+    :root{
+      --accent:#ff4d6d; --accent2:#4dd0e1; --muted:#94a3b8;
+      --glass: rgba(255,255,255,0.6);
+      font-family: 'Poppins', Inter, system-ui, -apple-system, 'Segoe UI', Roboto, 'Noto Sans', Arial;
+    }
+    *{box-sizing:border-box}
+    html,body{height:100%;margin:0;background:linear-gradient(180deg,#eaf6ff,#fff);-webkit-font-smoothing:antialiased}
+    .wrap{min-height:100vh;display:flex;align-items:center;justify-content:center;padding:18px}
+    .card{width:100%;max-width:1050px;border-radius:14px;padding:14px}
+    .topbar{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:12px}
+    .title{display:flex;gap:12px;align-items:center}
+    .logo{width:54px;height:54px;border-radius:12px;background:linear-gradient(135deg,var(--accent),var(--accent2));display:flex;align-items:center;justify-content:center;color:white;font-weight:800;font-size:18px;box-shadow:0 8px 30px rgba(77,13,27,0.12)}
+    .modes{display:flex;gap:8px}
+    .mode-btn{padding:8px 12px;border-radius:10px;border:none;background:rgba(255,255,255,0.9);font-weight:700;cursor:pointer;box-shadow:0 6px 18px rgba(2,6,23,0.06)}
+    .mode-btn.active{background:linear-gradient(90deg,var(--accent),#ff8a80);color:#fff}
+    .game-wrap{display:grid;grid-template-columns:1fr 320px;gap:14px}
+    @media(max-width:980px){.game-wrap{grid-template-columns:1fr}}
+    .game-card{background:linear-gradient(180deg, rgba(255,255,255,0.65), rgba(255,255,255,0.4));border-radius:14px;padding:12px;backdrop-filter: blur(6px);box-shadow:0 12px 34px rgba(2,6,23,0.08);position:relative}
+    .side-card{background:linear-gradient(180deg,rgba(255,255,255,0.95),#fff);border-radius:12px;padding:12px;min-height:360px}
+    canvas{width:100%;height:420px;border-radius:10px;display:block;background:transparent}
+    .hud{display:flex;align-items:center;justify-content:space-between;margin-top:12px}
+    .score-pill{background:rgba(255,255,255,0.9);padding:8px 12px;border-radius:12px;font-weight:800;box-shadow:0 6px 20px rgba(2,6,23,0.06)}
+    .big-score{font-size:20px;color:#082036}
+    .controls{display:flex;gap:8px;align-items:center}
+    .btn{padding:8px 12px;border-radius:10px;border:none;background:#fff;cursor:pointer;font-weight:800;box-shadow:0 6px 18px rgba(2,6,23,0.06)}
+    .score-bar{height:12px;background:linear-gradient(90deg,#e6eefb,#fef3f6);border-radius:999px;overflow:hidden;box-shadow:inset 0 -2px 6px rgba(0,0,0,0.04);width:100%}
+    .score-fill{height:100%;width:0%;background:linear-gradient(90deg,var(--accent),#ffbfdd)}
+    .side-card h3{margin:6px 0 10px}
+    .list{display:flex;flex-direction:column;gap:8px}
+    .item{display:flex;justify-content:space-between;align-items:center;padding:8px;border-radius:10px;background:linear-gradient(180deg,#fff,#fbfbff);box-shadow:0 6px 14px rgba(2,6,23,0.04)}
+    .overlay{position:absolute;left:0;top:0;right:0;bottom:0;display:flex;align-items:center;justify-content:center;pointer-events:none}
+    .modal{background:linear-gradient(180deg,#fff,#f8fbff);padding:18px;border-radius:12px;box-shadow:0 14px 40px rgba(2,6,23,0.12);text-align:center;pointer-events:all}
+    .footer-note{margin-top:10px;color:var(--muted);font-size:13px}
+    @media(max-width:520px){canvas{height:320px}}
+    .muted{color:var(--muted);font-weight:700}
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <div class="card">
+      <div class="topbar">
+        <div class="title">
+          <div class="logo">SR</div>
+          <div>
+            <div style="font-weight:800;font-size:18px">Senpai Runner — Balanced</div>
+            <div style="font-size:12px;color:var(--muted);font-weight:700">Tap/Space—jump • R—restart • P—pause • M—mute</div>
+          </div>
+        </div>
+
+        <div class="modes" id="modes">
+          <button class="mode-btn" data-mode="easy">Easy</button>
+          <button class="mode-btn active" data-mode="normal">Normal</button>
+          <button class="mode-btn" data-mode="hard">Hard</button>
+        </div>
+      </div>
+
+      <div class="game-wrap">
+        <div class="game-card">
+          <canvas id="gameCanvas"></canvas>
+
+          <div style="margin-top:10px">
+            <div class="hud">
+              <div style="display:flex;gap:10px;align-items:center">
+                <div class="score-pill">Mode: <strong id="modeLabel">Normal</strong></div>
+                <div class="score-pill big-score">Score: <span id="score">0</span></div>
+                <div class="score-pill">High: <span id="high">0</span></div>
+              </div>
+
+              <div class="controls">
+                <button class="btn" id="pauseBtn">Pause</button>
+                <button class="btn" id="restartBtn">Restart</button>
+                <button class="btn" id="muteBtn">🔊</button>
+              </div>
+            </div>
+
+            <div style="display:flex;gap:10px;margin-top:10px;align-items:center">
+              <div style="width:100%">
+                <div style="font-size:13px;color:var(--muted);margin-bottom:6px">Progress to next milestone</div>
+                <div class="score-bar"><div class="score-fill" id="scoreFill"></div></div>
+              </div>
+              <div style="min-width:120px;text-align:right;color:var(--muted)">Lives: <span id="lives">3</span></div>
+            </div>
+          </div>
+
+          <div id="gameOverlay" class="overlay" style="display:none;">
+            <div class="modal">
+              <h3 id="overlayTitle">Game Over</h3>
+              <p id="overlayText">You scored 0</p>
+              <div style="display:flex;gap:8px;justify-content:center;margin-top:8px">
+                <button class="btn" id="playAgain">Play Again</button>
+                <button class="btn" id="toMenu">Menu</button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="side-card">
+          <h3>Stats & Features</h3>
+          <div class="list">
+            <div class="item"><div>Day / Night Cycle</div><div id="dnState">Day</div></div>
+            <div class="item"><div>Particles</div><div id="particleState">On</div></div>
+            <div class="item"><div>Power-ups</div><div id="powerState">Star / Shield</div></div>
+            <div class="item"><div>Difficulty</div><div id="speedState">Normal</div></div>
+            <div class="item"><div>Leaderboard (Local)</div><div id="lbCount">Top 5</div></div>
+          </div>
+
+          <h3 style="margin-top:12px">Leaderboard</h3>
+          <div id="leaderboard"></div>
+
+          <div class="footer-note">Night @ 500, Day @ 700, Night @ 1300 • Bird starts @ 3000.</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+<script>
+/* ======== Senpai Runner — Balanced with Bird (≥3000) ======== */
+
+/* ---------- Canvas & responsive ---------- */
+const canvas = document.getElementById('gameCanvas');
+const ctx = canvas.getContext('2d');
+let W=1200,H=600, groundY=H*0.72;
+function adaptCanvas(){
+  const cssW = Math.min(window.innerWidth - 80, 980);
+  const cssH = Math.round(cssW * 0.42);
+  canvas.style.width = cssW + 'px';
+  canvas.style.height = cssH + 'px';
+  const ratio = window.devicePixelRatio || 1;
+  canvas.width = Math.round(cssW * ratio);
+  canvas.height = Math.round(cssH * ratio);
+  W = canvas.width; H = canvas.height;
+  groundY = H * 0.72;
+}
+window.addEventListener('resize', adaptCanvas); adaptCanvas();
+
+/* ---------- DOM refs ---------- */
+const scoreEl = document.getElementById('score');
+const highEl = document.getElementById('high');
+const livesEl = document.getElementById('lives');
+const modeLabel = document.getElementById('modeLabel');
+const scoreFill = document.getElementById('scoreFill');
+const dnState = document.getElementById('dnState');
+const leaderboardDiv = document.getElementById('leaderboard');
+
+const modeBtns = document.querySelectorAll('.mode-btn');
+const pauseBtn = document.getElementById('pauseBtn');
+const restartBtn = document.getElementById('restartBtn');
+const muteBtn = document.getElementById('muteBtn');
+const overlay = document.getElementById('gameOverlay');
+const overlayTitle = document.getElementById('overlayTitle');
+const overlayText = document.getElementById('overlayText');
+const playAgain = document.getElementById('playAgain');
+const toMenu = document.getElementById('toMenu');
+
+/* ---------- Game state ---------- */
+let running=false, paused=false, gameOver=false;
+let score=0, lives=3, isNight=false;
+let speed=420, spawnTimer=0;
+let audioCtx=null, muted=false;
+
+const modeConfig={
+  easy:{ speed:320, lives:3, spawnRate:1.5, gapFactor:1.25, key:'senpai_high_easy'},
+  normal:{ speed:420, lives:1, spawnRate:1.0, gapFactor:1.05, key:'senpai_high_normal'},
+  hard:{ speed:520, lives:1, spawnRate:0.7, gapFactor:0.9, key:'senpai_high_hard'},
+};
+let mode='normal';
+let high = Number(localStorage.getItem(modeConfig[mode].key) || 0);
+highEl.innerText = high;
+modeLabel.innerText = mode[0].toUpperCase()+mode.slice(1);
+
+/* ---------- Player physics (for fairness math) ---------- */
+const player = { x:150, y:0, w:48, h:48, vy:0, onGround:true, gravity:1700, jumpPower:560, shield:0 };
+const airTime = 2*player.jumpPower/player.gravity; // ~0.658s (used for min gap)
+const jumpHorizDist = ()=> speed * airTime;        // distance player covers during a full jump
+
+/* ---------- World ---------- */
+let clouds=[], stars=[];
+for(let i=0;i<8;i++) clouds.push({x:Math.random()*W, y:Math.random()*H*0.35, s:0.3+Math.random()*1.0});
+for(let i=0;i<80;i++) stars.push({x:Math.random()*W, y:Math.random()*(H*0.5), r:Math.random()*1.6, a:Math.random()});
+
+/* ---------- Entities ---------- */
+let obstacles=[], powerups=[], particles=[], birds=[];
+
+/* ---------- Audio ---------- */
+function beep(freq=440,dur=0.05,vol=0.06){
+  if(muted) return;
+  if(!audioCtx) audioCtx = new (window.AudioContext||window.webkitAudioContext)();
+  const o = audioCtx.createOscillator(); const g = audioCtx.createGain();
+  o.type='sine'; o.frequency.value=freq; g.gain.value=vol;
+  o.connect(g); g.connect(audioCtx.destination); o.start(); setTimeout(()=>o.stop(), dur*1000);
+}
+
+/* ---------- UI/Control ---------- */
+function applyMode(){
+  speed = modeConfig[mode].speed;
+  lives = modeConfig[mode].lives;
+  high = Number(localStorage.getItem(modeConfig[mode].key) || 0);
+  livesEl.innerText = lives; highEl.innerText = high;
+  modeLabel.innerText = mode[0].toUpperCase()+mode.slice(1);
+}
+modeBtns.forEach(b=>{
+  b.addEventListener('click', ()=>{
+    modeBtns.forEach(x=>x.classList.remove('active'));
+    b.classList.add('active');
+    mode = b.dataset.mode; applyMode(); restart(true);
+  });
+});
+pauseBtn.addEventListener('click', ()=>{ if(!running) return; paused=!paused; pauseBtn.innerText = paused?'Resume':'Pause'; });
+restartBtn.addEventListener('click', ()=>restart());
+muteBtn.addEventListener('click', ()=>{ muted=!muted; muteBtn.innerText = muted?'🔇':'🔊'; });
+playAgain.addEventListener('click', ()=>{ overlay.style.display='none'; restart(); });
+toMenu.addEventListener('click', ()=>{ overlay.style.display='none'; restart(); });
+
+canvas.addEventListener('mousedown', ()=>{ if(!running) start(); jump(); });
+canvas.addEventListener('touchstart', (e)=>{ e.preventDefault(); if(!running) start(); jump(); });
+window.addEventListener('keydown', (e)=>{
+  if(e.code==='Space'){ e.preventDefault(); if(!running) start(); jump(); }
+  if(e.key==='r'||e.key==='R') restart();
+  if(e.key==='p'||e.key==='P') { if(!running) return; paused=!paused; pauseBtn.innerText = paused?'Resume':'Pause'; }
+  if(e.key==='m'||e.key==='M') { muted=!muted; muteBtn.innerText = muted?'🔇':'🔊'; }
+});
+
+/* ---------- Start/Restart/End ---------- */
+function start(){ running=true; paused=false; gameOver=false; overlay.style.display='none'; }
+function restart(soft=false){
+  running=false; paused=false; gameOver=false;
+  score=0; isNight=false;
+  obstacles.length=0; powerups.length=0; particles.length=0; birds.length=0; spawnTimer=0;
+  player.y = (H*0.72)-player.h; player.vy=0; player.onGround=true; player.shield=0;
+  applyMode(); scoreEl.innerText = 0; scoreFill.style.width='0%'; dnState.innerText='Day';
+  start();
+}
+function endGame(){
+  running=false; gameOver=true; overlay.style.display='flex';
+  overlayTitle.innerText='Game Over';
+  overlayText.innerText=`You scored ${Math.floor(score)} (Mode: ${mode})`;
+  const key = modeConfig[mode].key;
+  const prev = Number(localStorage.getItem(key) || 0);
+  if(Math.floor(score) > prev){ localStorage.setItem(key, String(Math.floor(score))); highEl.innerText = Math.floor(score); }
+  // simple local top-5
+  const raw = localStorage.getItem(key+'_lb'); const lb = raw? JSON.parse(raw):[];
+  lb.push({score:Math.floor(score), at:new Date().toISOString()});
+  lb.sort((a,b)=>b.score-a.score); localStorage.setItem(key+'_lb', JSON.stringify(lb.slice(0,5)));
+  renderLeaderboard();
+}
+
+/* ---------- Helpers ---------- */
+function rand(min,max){ return Math.random()*(max-min)+min; }
+function rectIntersect(ax,ay,aw,ah,bx,by,bw,bh){ return ax<bx+bw && ax+aw>bx && ay<by+bh && ay+ah>by; }
+function renderLeaderboard(){
+  const key = modeConfig[mode].key;
+  const raw = localStorage.getItem(key+'_lb'); const lb = raw? JSON.parse(raw):[];
+  leaderboardDiv.innerHTML='';
+  if(lb.length===0){ leaderboardDiv.innerHTML='<div class="muted">No scores yet</div>'; return; }
+  lb.slice(0,5).forEach((it,i)=>{
+    const d = document.createElement('div'); d.className='item';
+    d.innerHTML = `<div>#${i+1} — ${it.score}</div><div class="muted" style="font-size:12px">${(new Date(it.at)).toLocaleDateString()}</div>`;
+    leaderboardDiv.appendChild(d);
+  });
+}
+
+/* ---------- Spawning (FAIRNESS) ---------- */
+/* Cap obstacle heights so they are always jumpable.
+   Jump apex ≈ (jumpPower^2)/(2*gravity) ≈ ~92px on our canvas scale.
+   So we cap ground obstacles <= 80px, and ensure min gap based on horizontal jump distance.
+*/
+function canSpawnByGap(){
+  if(obstacles.length===0) return true;
+  const last = obstacles[obstacles.length-1];
+  const minGap = jumpHorizDist() * modeConfig[mode].gapFactor; // depends on mode
+  return (W - last.x) > minGap;
+}
+function spawnObstacle(){
+  if(!canSpawnByGap()) return; // keep gap fair
+
+  const r = Math.random();
+  let type='cactus';
+  if(r>0.85) type='tree';
+  else if(r>0.95) type='rock';
+
+  // HEIGHT CAPS for fairness
+  const MAX_H = 80; // strict cap
+  let h, w;
+  if(type==='tree'){ h = rand(60,80); w = 44; }       // visually tall-ish but capped
+  else if(type==='rock'){ h = rand(26,46); w = rand(30,40); }
+  else { h = rand(34,72); w = rand(28,42); }          // cactus
+
+  h = Math.min(h, MAX_H);
+
+  obstacles.push({x: W+80, y: groundY - h, w, h, type, passed:false});
+}
+function maybeSpawnPowerup(){
+  if(Math.random() < 0.03) powerups.push({x:W+120, y:groundY - rand(120,200), type: (Math.random()<0.6?'star':'shield'), vx: -(speed*0.6 + rand(0,40)), life:9});
+}
+function maybeSpawnBird(){
+  if(score < 3000) return;
+  if(Math.random() < 0.02){ // rare
+    const alt = Math.random()<0.5 ? 'low':'high';
+    const y = alt==='low' ? (groundY - player.h - 28) : (groundY - player.h - 96);
+    birds.push({x:W+120, y, w:46, h:26, vx:-(speed*0.9 + rand(20,60)), flap:0, alt});
+  }
+}
+
+/* ---------- Player actions ---------- */
+function jump(){
+  if(!player.onGround) return;
+  player.vy = -player.jumpPower; player.onGround=false;
+  spawnDust(player.x + player.w*0.5, player.y + player.h, 10);
+  beep(880,0.03,0.05);
+}
+
+/* ---------- Particles ---------- */
+function spawnDust(x,y,count=8){
+  for(let i=0;i<count;i++){
+    particles.push({x:x+rand(-10,10), y:y+rand(-4,8), vx:rand(-160,160), vy:rand(-260,-120), life:rand(0.4,0.9), size:rand(2,4), color:'#cfcfcf'});
+  }
+}
+function spawnSpark(x,y){
+  for(let i=0;i<12;i++){
+    particles.push({x,y, vx:rand(-260,260), vy:rand(-320,-40), life:rand(0.4,1.0), size:rand(2,5), color:['#ffd27a','#ffb3c7','#aaf'][Math.floor(Math.random()*3)]});
+  }
+}
+function spawnParticleAt(x,y,color='#ffd'){
+  particles.push({x,y,vx:rand(-40,40), vy:rand(-120,-40), life:0.8, size:3, color});
+}
+
+/* ---------- Update ---------- */
+function update(dt){
+  if(!running || paused) return;
+
+  // speed ramp (gentle)
+  speed += dt * ((score>1000)?14:5);
+
+  // score
+  score += dt * 12 * (speed/420);
+  scoreEl.innerText = Math.floor(score);
+
+  // day/night milestones
+  if(score >= 1300) isNight = true;
+  else if(score >= 700) isNight = false;
+  else if(score >= 500) isNight = true;
+  else isNight = false;
+  dnState.innerText = isNight? 'Night':'Day';
+
+  // physics
+  player.vy += player.gravity * dt;
+  player.y  += player.vy * dt;
+  if(player.y + player.h >= groundY){
+    player.y = groundY - player.h; player.vy=0; player.onGround=true;
+  }
+
+  // clouds
+  clouds.forEach(c=>{ c.x -= (40 + speed*0.02) * dt * c.s; if(c.x < -200) c.x = W + Math.random()*200; });
+
+  // spawns
+  spawnTimer -= dt;
+  const interval = Math.max(0.45, modeConfig[mode].spawnRate - Math.min(0.6, score/900));
+  if(spawnTimer <= 0){
+    spawnObstacle();
+    maybeSpawnPowerup();
+    maybeSpawnBird();
+    spawnTimer = interval;
+  }
+
+  // obstacles
+  for(let i=obstacles.length-1;i>=0;i--){
+    const o = obstacles[i];
+    o.x -= speed * dt;
+    if(!o.passed && o.x + o.w < player.x){ o.passed = true; beep(660,0.02,0.02); }
+    if(rectIntersect(player.x, player.y, player.w, player.h, o.x, o.y, o.w, o.h)){
+      if(player.shield>0){ player.shield=0; obstacles.splice(i,1); spawnSpark(player.x+player.w/2, player.y+player.h/2); }
+      else if(lives>1){ lives--; obstacles.splice(i,1); spawnSpark(player.x+player.w/2, player.y+player.h/2); }
+      else { spawnSpark(player.x+player.w/2, player.y+player.h/2); endGame(); return; }
+    }
+    if(o.x + o.w < -100) obstacles.splice(i,1);
+  }
+
+  // birds
+  for(let i=birds.length-1;i>=0;i--){
+    const b = birds[i];
+    b.x += b.vx * dt; b.flap += dt*8;
+    if(rectIntersect(player.x, player.y, player.w, player.h, b.x-4, b.y-4, b.w+8, b.h+8)){
+      if(player.shield>0){ player.shield=0; birds.splice(i,1); spawnSpark(player.x+player.w/2, player.y+player.h/2); }
+      else if(lives>1){ lives--; birds.splice(i,1); spawnSpark(player.x+player.w/2, player.y+player.h/2); }
+      else { spawnSpark(player.x+player.w/2, player.y+player.h/2); endGame(); return; }
+    }
+    if(b.x + b.w < -120) birds.splice(i,1);
+  }
+
+  // powerups
+  for(let i=powerups.length-1;i>=0;i--){
+    const p = powerups[i];
+    p.x += p.vx * dt; p.life -= dt;
+    if(rectIntersect(player.x, player.y, player.w, player.h, p.x-12, p.y-12, 24,24)){
+      if(p.type==='star'){ score += 120; spawnParticleAt(p.x,p.y,'#ffd700'); }
+      else if(p.type==='shield'){ player.shield = 1; spawnParticleAt(p.x,p.y,'#aaf'); }
+      powerups.splice(i,1);
+    }
+    if(p.life<=0 || p.x < -140) powerups.splice(i,1);
+  }
+
+  // particles
+  for(let i=particles.length-1;i>=0;i--){
+    const pa = particles[i];
+    pa.x += pa.vx * dt; pa.y += pa.vy * dt; pa.vy += 900 * dt; pa.life -= dt;
+    if(pa.life<=0) particles.splice(i,1);
+  }
+
+  // progress bar + lives
+  scoreFill.style.width = Math.min(100, ((score%1000)/10)) + '%';
+  livesEl.innerText = lives;
+}
+
+/* ---------- Draw ---------- */
+function draw(){
+  ctx.clearRect(0,0,W,H);
+
+  // bg
+  const g = ctx.createLinearGradient(0,0,0,H);
+  if(isNight){ g.addColorStop(0,'#071229'); g.addColorStop(1,'#0e1a2b'); }
+  else { g.addColorStop(0,'#eaf6ff'); g.addColorStop(1,'#ffffff'); }
+  ctx.fillStyle = g; ctx.fillRect(0,0,W,H);
+
+  // stars
+  if(isNight){
+    for(let i=0;i<stars.length;i++){
+      const s=stars[i]; const a = 0.2+0.6*Math.abs(Math.sin((i+score/45)*0.07));
+      ctx.fillStyle = 'rgba(255,255,255,'+a+')';
+      ctx.fillRect((s.x + (score*0.2)%W)|0, s.y, s.r, s.r);
+    }
+  }
+
+  // sun/moon
+  const t = ((score%1600)/1600);
+  const sx = W*0.12 + (W*0.76)*t;
+  const sy = H*0.12 + Math.sin(t*Math.PI*2)*40;
+  ctx.beginPath();
+  if(isNight){ ctx.fillStyle='#f0f3ff'; ctx.arc(sx,sy,32,0,Math.PI*2); ctx.fill(); ctx.beginPath(); ctx.fillStyle='rgba(8,14,30,0.85)'; ctx.arc(sx+10,sy-6,24,0,Math.PI*2); ctx.fill(); }
+  else { ctx.fillStyle='#ffd27a'; ctx.arc(sx,sy,36,0,Math.PI*2); ctx.fill(); }
+
+  // clouds
+  clouds.forEach(c=> drawCloud(c.x%W - 60, c.y, 80*c.s));
+
+  // ground
+  ctx.fillStyle = isNight? '#061021':'#f3f5f7'; ctx.fillRect(0,groundY, W, H-groundY);
+  ctx.fillStyle = isNight? 'rgba(255,255,255,0.02)':'rgba(12,12,12,0.08)';
+  for(let x=0;x<W;x+=36) ctx.fillRect(x, groundY+22, 24, 4);
+
+  // obstacles
+  obstacles.forEach(o=>{
+    if(o.type==='cactus') drawCactus(o.x,o.y,o.w,o.h);
+    else if(o.type==='tree') drawTree(o.x,o.y,o.w,o.h);
+    else drawRock(o.x,o.y,o.w,o.h);
+  });
+
+  // birds
+  birds.forEach(b=> drawBird(b));
+
+  // powerups
+  powerups.forEach(p=>{
+    if(p.type==='star') drawStar(p.x,p.y,12);
+    else drawShield(p.x,p.y,14);
+  });
+
+  // player
+  drawPlayer(player.x, player.y, player.w, player.h);
+
+  // particles
+  particles.forEach(pa=>{
+    ctx.globalAlpha = Math.max(0, pa.life);
+    ctx.fillStyle = pa.color;
+    ctx.beginPath(); ctx.arc(pa.x, pa.y, pa.size, 0, Math.PI*2); ctx.fill();
+    ctx.globalAlpha = 1;
+  });
+
+  // hint
+  if(!running && !gameOver){
+    ctx.fillStyle = 'rgba(0,0,0,0.06)'; const w = W/2.4;
+    ctx.fillRect(W/2 - w/2, H/2 - 44, w, 88);
+    ctx.fillStyle = '#0b1220'; ctx.font = (20*(window.devicePixelRatio||1))+'px Poppins, Inter, Arial'; ctx.textAlign='center';
+    ctx.fillText('Tap / Space to start', W/2, H/2 + 6);
+  }
+}
+
+/* ---------- Draw helpers ---------- */
+function drawCloud(x,y,scale){
+  ctx.save(); ctx.globalAlpha=0.95; ctx.fillStyle='#ffffff';
+  ctx.beginPath(); ctx.ellipse(x+40,y,40*scale/80,24*scale/80,0,0,Math.PI*2); ctx.fill();
+  ctx.beginPath(); ctx.ellipse(x+10,y+8,30*scale/80,18*scale/80,0,0,Math.PI*2); ctx.fill();
+  ctx.beginPath(); ctx.ellipse(x+70,y+6,30*scale/80,18*scale/80,0,0,Math.PI*2); ctx.fill();
+  ctx.restore();
+}
+function roundRect(ctx,x,y,w,h,r,fill=true,stroke=false){
+  ctx.beginPath(); ctx.moveTo(x+r,y);
+  ctx.arcTo(x+w,y,x+w,y+h,r); ctx.arcTo(x+w,y+h,x,y+h,r);
+  ctx.arcTo(x,y+h,x,y,r); ctx.arcTo(x,y,x+w,y,r); ctx.closePath();
+  if(fill) ctx.fill(); if(stroke) ctx.stroke();
+}
+function drawCactus(x,y,w,h){
+  ctx.fillStyle = '#2b2b2b'; roundRect(ctx,x,y,w,h,6,true,false);
+  ctx.strokeStyle = 'rgba(255,255,255,0.03)'; ctx.lineWidth=1;
+  ctx.beginPath(); ctx.moveTo(x+6,y+10); ctx.lineTo(x+6,y+14);
+  ctx.moveTo(x+w-6,y+22); ctx.lineTo(x+w-6,y+28); ctx.stroke();
+}
+function drawTree(x,y,w,h){
+  ctx.fillStyle = '#205032'; roundRect(ctx, x, y, w, h*0.62, 10, true, false);
+  ctx.fillStyle = '#6b3f2f'; ctx.fillRect(x+w/2-6, y+h*0.62, 12, h*0.38);
+}
+function drawRock(x,y,w,h){
+  ctx.fillStyle = '#676e72'; roundRect(ctx,x,y,w,h,8,true,false);
+}
+function drawStar(cx,cy,size){
+  ctx.save(); ctx.translate(cx,cy); ctx.fillStyle='#ffd700'; ctx.beginPath();
+  for(let i=0;i<5;i++){ ctx.lineTo(Math.cos((18+i*72)/180*Math.PI)*size, -Math.sin((18+i*72)/180*Math.PI)*size);
+    ctx.lineTo(Math.cos((54+i*72)/180*Math.PI)*(size*0.5), -Math.sin((54+i*72)/180*Math.PI)*(size*0.5)); }
+  ctx.closePath(); ctx.fill(); ctx.restore();
+}
+function drawShield(cx,cy,size){
+  ctx.beginPath(); ctx.fillStyle='#9fdcff'; ctx.arc(cx,cy,size,0,Math.PI*2); ctx.fill();
+}
+function drawPlayer(x,y,w,h){
+  ctx.save();
+  ctx.fillStyle='#111'; roundRect(ctx,x,y+6,w,h-6,10,true,false);
+  ctx.beginPath(); ctx.ellipse(x+w-6,y+12,10,10,0,0,Math.PI*2); ctx.fill(); // head
+  ctx.fillStyle='#fff'; ctx.beginPath(); ctx.ellipse(x+w-4,y+10,3,3,0,0,Math.PI*2); ctx.fill(); // eye
+  ctx.fillStyle='#0b1220'; ctx.fillRect(x+8,y+h-6,8,6); ctx.fillRect(x+26,y+h-6,8,6);
+  if(player.shield>0){ ctx.strokeStyle='rgba(160,200,255,0.9)'; ctx.lineWidth=3; ctx.beginPath(); ctx.arc(x+w/2,y+h/2,w,0,Math.PI*2); ctx.stroke(); }
+  ctx.restore();
+}
+function drawBird(b){
+  // simple ptero with flapping
+  const flap = Math.sin(b.flap)*6;
+  const x=b.x, y=b.y;
+  ctx.save();
+  ctx.translate(x,y);
+  // body
+  ctx.fillStyle = '#30323a';
+  roundRect(ctx,-b.w/2,-b.h/2, b.w, b.h, 6, true, false);
+  // beak
+  ctx.fillStyle = '#e0a84f'; ctx.fillRect(b.w/2-6, -4, 8, 8);
+  // wings
+  ctx.fillStyle = '#3c3f48';
+  ctx.beginPath(); ctx.moveTo(-b.w/2,0); ctx.lineTo(-b.w/2-16, -12-flap); ctx.lineTo(-b.w/2+10, 0); ctx.closePath(); ctx.fill();
+  ctx.beginPath(); ctx.moveTo(b.w/2,0); ctx.lineTo(b.w/2+16, 12+flap); ctx.lineTo(b.w/2-10, 0); ctx.closePath(); ctx.fill();
+  ctx.restore();
+}
+
+/* ---------- Main loop ---------- */
+let last = performance.now();
+function tick(now){
+  const dt = Math.min(0.05, (now-last)/1000); last = now;
+  update(dt); draw();
+  requestAnimationFrame(tick);
+}
+requestAnimationFrame(tick);
+
+/* ---------- Init ---------- */
+window.addEventListener('load', ()=>{ restart(); });
+
+</script>
+</body>
+</html>
